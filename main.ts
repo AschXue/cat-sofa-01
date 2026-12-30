@@ -27,12 +27,15 @@ const height: number = isPng ? png.readUInt32BE(20) : 0;
 // The first chunk must be IHDR and the file must end with a complete IEND
 // chunk; a truncated asset would pass the signature check but fail judges.
 const hasIhdr: boolean = isPng && png.toString("ascii", 12, 16) === "IHDR";
+// IHDR is always a 13-byte chunk, and the brief's single image is square;
+// reject a swapped or reshaped asset before it can reach the judges.
+const ihdrLengthOk: boolean = isPng && png.readUInt32BE(8) === 13;
 const hasIend: boolean =
   isPng && png.toString("ascii", png.length - 8, png.length - 4) === "IEND";
 if (
-  !isPng || !hasIhdr || !hasIend ||
+  !isPng || !hasIhdr || !ihdrLengthOk || !hasIend ||
   png.length > 1024 * 1024 ||
-  width === 0 || height === 0 || width > 1024 || height > 1024
+  width === 0 || width !== height || width > 1024 || height > 1024
 ) {
   throw new Error(
     `entry must be a PNG of at most 1 MiB and 1024x1024, got ${png.length} bytes ${width}x${height}`,
