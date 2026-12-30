@@ -24,7 +24,16 @@ const isPng: boolean =
   png[0] === 0x89 && png[1] === 0x50 && png[2] === 0x4e && png[3] === 0x47;
 const width: number = isPng ? png.readUInt32BE(16) : 0;
 const height: number = isPng ? png.readUInt32BE(20) : 0;
-if (!isPng || png.length > 1024 * 1024 || width > 1024 || height > 1024) {
+// The first chunk must be IHDR and the file must end with a complete IEND
+// chunk; a truncated asset would pass the signature check but fail judges.
+const hasIhdr: boolean = isPng && png.toString("ascii", 12, 16) === "IHDR";
+const hasIend: boolean =
+  isPng && png.toString("ascii", png.length - 8, png.length - 4) === "IEND";
+if (
+  !isPng || !hasIhdr || !hasIend ||
+  png.length > 1024 * 1024 ||
+  width === 0 || height === 0 || width > 1024 || height > 1024
+) {
   throw new Error(
     `entry must be a PNG of at most 1 MiB and 1024x1024, got ${png.length} bytes ${width}x${height}`,
   );
